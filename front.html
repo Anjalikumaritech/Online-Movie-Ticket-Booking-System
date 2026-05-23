@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport"
+content="width=device-width, initial-scale=1.0">
+
+<title>Agentic Cinema AI</title>
+
+<!-- jsPDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<!-- QR Code -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Arial,sans-serif;
+}
+
+body{
+
+background:#0b1020;
+
+color:white;
+
+padding:20px;
+
+}
+
+h1{
+
+text-align:center;
+
+margin-bottom:25px;
+
+color:#ff4d5a;
+
+}
+
+.movies{
+
+display:grid;
+
+grid-template-columns:
+repeat(auto-fit,minmax(250px,1fr));
+
+gap:20px;
+
+}
+
+.card{
+
+background:#151c2c;
+
+border-radius:15px;
+
+overflow:hidden;
+
+box-shadow:0 0 20px rgba(0,0,0,0.4);
+
+transition:0.3s;
+
+}
+
+.card:hover{
+
+transform:translateY(-5px);
+
+}
+
+.poster{
+
+width:100%;
+
+height:320px;
+
+object-fit:cover;
+
+}
+
+.content{
+
+padding:15px;
+
+}
+
+.content h2{
+
+margin-bottom:10px;
+
+}
+
+.content p{
+
+margin-bottom:10px;
+
+color:#cfcfcf;
+
+}
+
+button{
+
+background:#ff4d5a;
+
+border:none;
+
+padding:10px 15px;
+
+border-radius:8px;
+
+color:white;
+
+cursor:pointer;
+
+font-weight:bold;
+
+transition:0.3s;
+
+}
+
+button:hover{
+
+opacity:0.9;
+
+}
+
+.summary{
+
+margin-top:30px;
+
+background:#151c2c;
+
+padding:20px;
+
+border-radius:15px;
+
+}
+
+.summary h2{
+
+margin-bottom:15px;
+
+color:#ff4d5a;
+
+}
+
+.summary p{
+
+margin:10px 0;
+
+}
+
+.seats{
+
+display:flex;
+
+flex-wrap:wrap;
+
+gap:10px;
+
+margin-top:20px;
+
+}
+
+.seat{
+
+width:45px;
+
+height:45px;
+
+background:#24304d;
+
+border:none;
+
+border-radius:8px;
+
+color:white;
+
+cursor:pointer;
+
+font-weight:bold;
+
+}
+
+.seat.selected{
+
+background:#ff4d5a;
+
+}
+
+.chatbox{
+
+margin-top:30px;
+
+background:#151c2c;
+
+padding:20px;
+
+border-radius:15px;
+
+}
+
+.chat-log{
+
+height:200px;
+
+overflow-y:auto;
+
+background:#0f172a;
+
+padding:10px;
+
+border-radius:10px;
+
+margin-bottom:15px;
+
+}
+
+.bubble{
+
+padding:10px;
+
+border-radius:10px;
+
+margin-bottom:10px;
+
+max-width:80%;
+
+}
+
+.user{
+
+background:#ff4d5a;
+
+margin-left:auto;
+
+}
+
+.agent{
+
+background:#24304d;
+
+}
+
+.chat-input{
+
+display:flex;
+
+gap:10px;
+
+}
+
+.chat-input input{
+
+flex:1;
+
+padding:12px;
+
+border:none;
+
+border-radius:10px;
+
+background:#0f172a;
+
+color:white;
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>🎬 Agentic Cinema AI Auto Booking</h1>
+
+<div class="movies" id="movies"></div>
+
+<div class="summary">
+
+<h2>Booking Summary</h2>
+
+<p id="movieName">Movie: —</p>
+
+<p id="showtime">Showtime: —</p>
+
+<p id="selectedSeats">Seats: —</p>
+
+<p id="amount">Amount: Rs 0</p>
+
+<div class="seats"
+id="seatContainer"></div>
+
+<br>
+
+<button onclick="generateTicketPDF()">
+Generate Ticket
+</button>
+
+</div>
+
+<div class="chatbox">
+
+<h2 style="margin-bottom:15px;">
+🤖 AI Auto Booking
+</h2>
+
+<div class="chat-log"
+id="chatLog"></div>
+
+<div class="chat-input">
+
+<input
+type="text"
+id="chatInput"
+placeholder='Try: "Book 2 tickets for Avatar"'
+>
+
+<button onclick="sendChat()">
+Send
+</button>
+
+</div>
+
+</div>
+
+<script>
+
+const { jsPDF } =
+window.jspdf;
+
+/* =========================
+   MOVIES
+========================= */
+
+const movies = [
+
+{
+id:1,
+
+title:"Avatar: The Way of Water",
+
+price:200,
+
+image:
+"https://picsum.photos/500/700?1"
+},
+
+{
+id:2,
+
+title:"Inception",
+
+price:150,
+
+image:
+"https://picsum.photos/500/700?2"
+},
+
+{
+id:3,
+
+title:"Joker",
+
+price:180,
+
+image:
+"https://picsum.photos/500/700?3"
+}
+
+];
+
+/* =========================
+   STATE
+========================= */
+
+let state = {
+
+selectedMovie:null,
+
+selectedSeats:new Set(),
+
+price:0
+
+};
+
+/* =========================
+   DOM
+========================= */
+
+const moviesDiv =
+document.getElementById("movies");
+
+const seatContainer =
+document.getElementById("seatContainer");
+
+const chatLog =
+document.getElementById("chatLog");
+
+const chatInput =
+document.getElementById("chatInput");
+
+/* =========================
+   RENDER MOVIES
+========================= */
+
+function renderMovies(){
+
+movies.forEach(movie=>{
+
+const card =
+document.createElement("div");
+
+card.className = "card";
+
+card.innerHTML = `
+
+<img
+class="poster"
+src="${movie.image}"
+>
+
+<div class="content">
+
+<h2>${movie.title}</h2>
+
+<p>Ticket Price:
+Rs ${movie.price}</p>
+
+<button
+onclick="startBooking(${movie.id})"
+>
+
+Book Now
+
+</button>
+
+</div>
+
+`;
+
+moviesDiv.appendChild(card);
+
+});
+
+}
+
+renderMovies();
+
+/* =========================
+   START BOOKING
+========================= */
+
+function startBooking(id){
+
+const movie =
+movies.find(m=>m.id===id);
+
+state.selectedMovie = movie;
+
+state.price = movie.price;
+
+state.selectedSeats.clear();
+
+document.getElementById(
+"movieName"
+).innerText =
+"Movie: " + movie.title;
+
+document.getElementById(
+"showtime"
+).innerText =
+"Showtime: Today 7:00 PM";
+
+renderSeats();
+
+updateSummary();
+
+}
+
+/* =========================
+   RENDER SEATS
+========================= */
+
+function renderSeats(){
+
+seatContainer.innerHTML = "";
+
+for(let i=1;i<=12;i++){
+
+const seat =
+document.createElement("button");
+
+seat.className = "seat";
+
+seat.innerText = "A" + i;
+
+seat.onclick = ()=>toggleSeat(seat);
+
+seatContainer.appendChild(seat);
+
+}
+
+}
+
+/* =========================
+   TOGGLE SEAT
+========================= */
+
+function toggleSeat(btn){
+
+const seat =
+btn.innerText;
+
+if(
+state.selectedSeats.has(seat)
+){
+
+state.selectedSeats.delete(seat);
+
+btn.classList.remove(
+"selected"
+);
+
+}else{
+
+state.selectedSeats.add(seat);
+
+btn.classList.add(
+"selected"
+);
+
+}
+
+updateSummary();
+
+}
+
+/* =========================
+   UPDATE SUMMARY
+========================= */
+
+function updateSummary(){
+
+document.getElementById(
+"selectedSeats"
+).innerText =
+
+"Seats: " +
+
+(
+state.selectedSeats.size
+
+?
+
+Array.from(
+state.selectedSeats
+).join(", ")
+
+:
+
+"—"
+
+);
+
+document.getElementById(
+"amount"
+).innerText =
+
+"Amount: Rs " +
+
+(
+state.selectedSeats.size *
+state.price
+);
+
+}
+
+/* =========================
+   CHAT
+========================= */
+
+function appendAgentMessage(
+text,
+who='agent'
+){
+
+const bubble =
+document.createElement("div");
+
+bubble.className =
+"bubble " + who;
+
+bubble.textContent =
+text;
+
+chatLog.appendChild(
+bubble
+);
+
+chatLog.scrollTop =
+chatLog.scrollHeight;
+
+}
+
+/* =========================
+   AI AUTO BOOKING
+========================= */
+
+function sendChat(){
+
+const txt =
+chatInput.value.trim();
+
+if(!txt) return;
+
+appendAgentMessage(
+txt,
+'user'
+);
+
+chatInput.value = '';
+
+const lower =
+txt.toLowerCase();
+
+/* FIND MOVIE */
+
+let movie = null;
+
+for(const m of movies){
+
+if(
+lower.includes(
+m.title.toLowerCase()
+)
+){
+
+movie = m;
+
+break;
+
+}
+
+}
+
+/* DEFAULT */
+
+if(!movie){
+
+movie = movies[0];
+
+}
+
+/* FIND NUMBER */
+
+let seatsCount = 1;
+
+const match =
+lower.match(/\d+/);
+
+if(match){
+
+seatsCount =
+parseInt(match[0]);
+
+}
+
+/* AUTO SELECT */
+
+state.selectedMovie =
+movie;
+
+state.price =
+movie.price;
+
+state.selectedSeats.clear();
+
+for(
+let i=1;
+i<=seatsCount;
+i++
+){
+
+state.selectedSeats.add(
+"A" + i
+);
+
+}
+
+/* UPDATE UI */
+
+document.getElementById(
+"movieName"
+).innerText =
+"Movie: " +
+movie.title;
+
+document.getElementById(
+"showtime"
+).innerText =
+"Showtime: Today 7:00 PM";
+
+renderSeats();
+
+updateSummary();
+
+/* HIGHLIGHT */
+
+const buttons =
+document.querySelectorAll(
+".seat"
+);
+
+buttons.forEach(btn=>{
+
+if(
+state.selectedSeats.has(
+btn.innerText
+)
+){
+
+btn.classList.add(
+"selected"
+);
+
+}
+
+});
+
+appendAgentMessage(
+
+`🎟️ AI booked ${seatsCount} seat(s) for "${movie.title}" automatically.`,
+
+'agent'
+
+);
+
+setTimeout(()=>{
+
+generateTicketPDF();
+
+},1000);
+
+}
+
+/* =========================
+   BEAUTIFUL PDF
+========================= */
+
+async function generateTicketPDF(){
+
+if(!state.selectedMovie){
+
+alert("Select movie first");
+
+return;
+
+}
+
+if(
+state.selectedSeats.size===0
+){
+
+alert("Select seats");
+
+return;
+
+}
+
+const customerName =
+prompt(
+"Enter Your Name"
+);
+
+if(!customerName){
+
+alert("Name required");
+
+return;
+
+}
+
+const bookingId =
+
+"TKT-" +
+
+Math.floor(
+100000 +
+Math.random()*900000
+);
+
+const seats =
+
+Array.from(
+state.selectedSeats
+).join(", ");
+
+const amount =
+
+state.selectedSeats.size *
+state.price;
+
+/* QR */
+
+const qrData =
+
+`Booking ID: ${bookingId}
+Name: ${customerName}
+Movie: ${state.selectedMovie.title}
+Seats: ${seats}
+Amount: Rs ${amount}`;
+
+const qrDiv =
+document.createElement("div");
+
+new QRCode(qrDiv, {
+
+text: qrData,
+
+width:140,
+
+height:140
+
+});
+
+await new Promise(
+resolve =>
+setTimeout(resolve,500)
+);
+
+const qrImg =
+qrDiv.querySelector("img").src;
+
+/* PDF */
+
+const doc =
+new jsPDF();
+
+const pageWidth =
+doc.internal.pageSize.width;
+
+/* BACKGROUND */
+
+doc.setFillColor(
+10,
+15,
+25
+);
+
+doc.rect(
+0,
+0,
+210,
+297,
+'F'
+);
+
+/* HEADER */
+
+doc.setFillColor(
+255,
+77,
+90
+);
+
+doc.roundedRect(
+15,
+15,
+180,
+28,
+6,
+6,
+'F'
+);
+
+doc.setTextColor(
+255,
+255,
+255
+);
+
+doc.setFontSize(22);
+
+doc.setFont(
+"helvetica",
+"bold"
+);
+
+doc.text(
+"AGENTIC CINEMA",
+pageWidth/2,
+33,
+{
+align:"center"
+}
+);
+
+/* TICKET BOX */
+
+doc.setFillColor(
+22,
+28,
+40
+);
+
+doc.roundedRect(
+15,
+55,
+180,
+190,
+8,
+8,
+'F'
+);
+
+/* MOVIE TITLE */
+
+doc.setFontSize(20);
+
+doc.setTextColor(
+255,
+77,
+90
+);
+
+doc.text(
+state.selectedMovie.title,
+25,
+78
+);
+
+/* DETAILS */
+
+doc.setFontSize(12);
+
+doc.setTextColor(
+200,
+200,
+200
+);
+
+let y = 100;
+
+const details = [
+
+["Booking ID", bookingId],
+
+["Customer", customerName],
+
+["Showtime", "Today 7:00 PM"],
+
+["Seats", seats],
+
+["Amount Paid", "Rs " + amount]
+
+];
+
+details.forEach(item=>{
+
+doc.setFont(
+"helvetica",
+"bold"
+);
+
+doc.text(
+item[0] + ":",
+25,
+y
+);
+
+doc.setFont(
+"helvetica",
+"normal"
+);
+
+doc.setTextColor(
+255,
+255,
+255
+);
+
+doc.text(
+item[1],
+75,
+y
+);
+
+doc.setTextColor(
+200,
+200,
+200
+);
+
+y += 20;
+
+});
+
+/* QR BOX */
+
+doc.setFillColor(
+255,
+255,
+255
+);
+
+doc.roundedRect(
+120,
+130,
+55,
+55,
+5,
+5,
+'F'
+);
+
+doc.addImage(
+qrImg,
+'PNG',
+125,
+135,
+45,
+45
+);
+
+doc.setFontSize(10);
+
+doc.setTextColor(
+180,
+180,
+180
+);
+
+doc.text(
+"Scan at Entry",
+147,
+195,
+{
+align:"center"
+}
+);
+
+/* FOOTER */
+
+doc.setDrawColor(
+255,
+77,
+90
+);
+
+doc.line(
+25,
+220,
+185,
+220
+);
+
+doc.setFontSize(10);
+
+doc.setTextColor(
+160,
+160,
+160
+);
+
+doc.text(
+"Please carry this ticket to cinema.",
+pageWidth/2,
+235,
+{
+align:"center"
+}
+);
+
+doc.text(
+"Powered by Agentic AI Booking System",
+pageWidth/2,
+245,
+{
+align:"center"
+}
+);
+
+doc.text(
+"Demo Project • Mock Payment",
+pageWidth/2,
+255,
+{
+align:"center"
+}
+);
+
+/* SAVE */
+
+doc.save(
+`Ticket_${bookingId}.pdf`
+);
+
+appendAgentMessage(
+"✅ Beautiful cinema ticket generated successfully.",
+'agent'
+);
+
+}
+
+</script>
+
+</body>
+</html>
